@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey
+from sqlalchemy import BigInteger, Column, Integer, String, DateTime, ForeignKey
 from sqlalchemy.orm import declarative_base, relationship
 
 Base = declarative_base()
@@ -22,7 +22,7 @@ class UploadedFile(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     filename = Column(String(256), nullable=False)
     original_name = Column(String(256), nullable=False)
-    file_size = Column(Integer, nullable=False)
+    file_size = Column(BigInteger, nullable=False)
     file_path = Column(String(512), nullable=False)
     uploaded_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     uploader_id = Column(Integer, ForeignKey("users.id"), nullable=False)
