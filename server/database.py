@@ -1,7 +1,7 @@
 import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from .config import DATABASE_URL
+from .config import DATABASE_URL, UPLOAD_DIR
 
 engine = create_engine(
     DATABASE_URL,
@@ -22,4 +22,4 @@ def get_db():
 def init_db():
     from .models import Base
     Base.metadata.create_all(bind=engine)
-    os.makedirs("uploads", exist_ok=True)
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
