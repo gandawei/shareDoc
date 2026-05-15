@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+*.log
+data.db
+uploads/
+.env
+dist/
+build/
+*.spec.cache
+.DS_Store

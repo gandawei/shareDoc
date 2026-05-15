@@ -42,25 +42,6 @@ def index(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse("login.html", {"request": request, "user": None})
 
 
-@app.get("/register")
-def register_page(request: Request):
-    return templates.TemplateResponse("login.html", {"request": request, "user": None, "is_register": True})
-
-
-@app.post("/register")
-def register_post(request: Request, username: str = Form(...), password: str = Form(...), db: Session = Depends(get_db)):
-    existing = db.query(User).filter(User.username == username).first()
-    if existing:
-        return templates.TemplateResponse("login.html", {"request": request, "user": None, "is_register": True, "error": "用户名已存在"})
-    user = User(username=username, password_hash=hash_password(password))
-    db.add(user)
-    db.commit()
-    token = create_access_token(user.id, user.username)
-    resp = RedirectResponse("/files", status_code=303)
-    resp.set_cookie("token", token, httponly=True, max_age=86400)
-    return resp
-
-
 @app.post("/login")
 def login_post(request: Request, username: str = Form(...), password: str = Form(...), db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == username).first()
