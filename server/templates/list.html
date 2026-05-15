@@ -19,7 +19,7 @@
                 <td>{{ "%.1f"|format(f.file_size / 1024 / 1024) }} MB</td>
                 <td>{{ f.uploaded_at[:19] }}</td>
                 <td>{{ f.uploader_name }}</td>
-                <td><a href="/api/files/{{ f.id }}/download" class="btn-download">下载</a></td>
+                <td><a href="/download/{{ f.id }}" class="btn-download">下载</a></td>
             </tr>
             {% endfor %}
             {% if not files %}

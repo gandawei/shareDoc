@@ -1,12 +1,13 @@
 import os
 import uuid
+from datetime import date
 from typing import Tuple
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 from ..database import get_db
-from ..models import User, UploadedFile
+from ..models import User, UploadedFile, ApiUsage
 from ..auth import decode_token
 from ..config import UPLOAD_DIR
 
@@ -74,6 +75,19 @@ def upload_file(
         db.add(record)
         db.commit()
         db.refresh(record)
+
+        # 上报上传用量
+        today = date.today()
+        usage = db.query(ApiUsage).filter(
+            ApiUsage.user_id == current_user.id,
+            ApiUsage.date == today,
+            ApiUsage.api_type == "upload",
+        ).first()
+        if usage:
+            usage.count += 1
+        else:
+            db.add(ApiUsage(user_id=current_user.id, date=today, api_type="upload", count=1))
+        db.commit()
     except Exception:
         if os.path.exists(save_path):
             os.remove(save_path)
@@ -95,9 +109,12 @@ def list_files(
     if page_size < 1 or page_size > 100:
         page_size = 20
 
-    total = db.query(UploadedFile).count()
+    query = db.query(UploadedFile)
+    if not current_user.is_admin:
+        query = query.filter(UploadedFile.uploader_id == current_user.id)
+    total = query.count()
     files = (
-        db.query(UploadedFile)
+        query
         .order_by(desc(UploadedFile.uploaded_at))
         .offset((page - 1) * page_size)
         .limit(page_size)
@@ -131,6 +148,8 @@ def download_file(
     record = db.query(UploadedFile).filter(UploadedFile.id == file_id).first()
     if record is None:
         raise HTTPException(status_code=404, detail="文件不存在")
+    if not current_user.is_admin and record.uploader_id != current_user.id:
+        raise HTTPException(status_code=403, detail="无权访问此文件")
     if not os.path.exists(record.file_path):
         raise HTTPException(status_code=404, detail="文件已被删除")
 

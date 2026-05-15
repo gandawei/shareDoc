@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="admin-container">
-    <div class="admin-card">
+<div class="admin-page">
+
+    <div class="admin-card" style="margin-bottom:24px">
         <h2>创建账号</h2>
         <form method="post" action="/admin/create-user" class="create-user-form">
             <label>用户名 <input type="text" name="username" required minlength="2"></label>
@@ -11,29 +12,55 @@
         {% if error %}<p class="error">{{ error }}</p>{% endif %}
     </div>
 
-    <div class="admin-card">
-        <h2>用户列表</h2>
-        <table>
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>用户名</th>
-                    <th>角色</th>
-                    <th>创建时间</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for u in users %}
-                <tr>
-                    <td>{{ u.id }}</td>
-                    <td>{{ u.username }}</td>
-                    <td>{% if u.is_admin %}<span class="badge-admin">管理员</span>{% else %}普通用户{% endif %}</td>
-                    <td>{{ u.created_at }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        <p class="stats">共 {{ users|length }} 个用户，{{ file_count }} 个文件</p>
+    <h2 style="margin:24px 0 12px">用户配置</h2>
+    {% for u in users %}
+    <div class="admin-card user-config-card" style="margin-bottom:16px">
+        <div class="user-header">
+            <strong>{{ u.username }}</strong>
+            <span class="{% if u.is_admin %}badge-admin{% else %}badge-user{% endif %}">{% if u.is_admin %}管理员{% else %}普通用户{% endif %}</span>
+            <span class="user-date">创建于 {{ u.created_at }}</span>
+        </div>
+
+        <form method="post" action="/admin/update-user" class="user-config-form">
+            <input type="hidden" name="user_id" value="{{ u.id }}">
+            <div class="config-grid">
+                <label>重命名
+                    <select name="enable_rename">
+                        <option value="true" {% if u.enable_rename %}selected{% endif %}>开启</option>
+                        <option value="false" {% if not u.enable_rename %}selected{% endif %}>关闭</option>
+                    </select>
+                </label>
+                <label>旋转校正
+                    <select name="enable_rotate">
+                        <option value="true" {% if u.enable_rotate %}selected{% endif %}>开启</option>
+                        <option value="false" {% if not u.enable_rotate %}selected{% endif %}>关闭</option>
+                    </select>
+                </label>
+                <label>文件大小限制(MB)
+                    <input type="number" name="file_size_limit_mb" value="{{ u.file_size_limit_mb }}" min="0" style="width:80px">
+                </label>
+                <label>百度OCR日限额
+                    <input type="number" name="baidu_ocr_daily_limit" value="{{ u.baidu_ocr_daily_limit }}" min="0" style="width:80px">
+                </label>
+                <label>DeepSeek日限额
+                    <input type="number" name="deepseek_daily_limit" value="{{ u.deepseek_daily_limit }}" min="0" style="width:80px">
+                </label>
+                <label>上传日限额
+                    <input type="number" name="upload_daily_limit" value="{{ u.upload_daily_limit }}" min="0" style="width:80px">
+                </label>
+                <button type="submit" class="btn-save">保存</button>
+            </div>
+        </form>
+
+        <div class="api-stats">
+            <span>百度 OCR：今日 <strong>{{ u.baidu_ocr_today }}</strong> / 总计 <strong>{{ u.baidu_ocr_total }}</strong></span>
+            <span class="sep">|</span>
+            <span>DeepSeek：今日 <strong>{{ u.deepseek_today }}</strong> / 总计 <strong>{{ u.deepseek_total }}</strong></span>
+            <span class="sep">|</span>
+            <span>上传：今日 <strong>{{ u.upload_today }}</strong> / 总计 <strong>{{ u.upload_total }}</strong></span>
+        </div>
     </div>
+    {% endfor %}
+
 </div>
 {% endblock %}

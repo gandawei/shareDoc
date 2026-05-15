@@ -10,13 +10,15 @@ from .pdf_processor import extract_first_page, auto_rotate, rotate_pdf
 from .baidu_ocr import recognize
 from .ai_namer import summarize_to_filename
 from .uploader import Uploader
+from .server_config import ServerConfig
 
 logger = logging.getLogger(__name__)
 
 
 class ScanHandler(FileSystemEventHandler):
-    def __init__(self, uploader: Uploader):
+    def __init__(self, uploader: Uploader, server_cfg: ServerConfig):
         self.uploader = uploader
+        self.server_cfg = server_cfg
         self._processing: set[str] = set()
 
     def on_created(self, event):
@@ -51,8 +53,9 @@ class ScanHandler(FileSystemEventHandler):
         return False
 
     def _ocr_text(self, image):
-        """百度 OCR 提取文字（用于命名）。"""
+        """百度 OCR 提取文字，同时上报用量。"""
         result = recognize(image, config.BAIDU_OCR_API_KEY, config.BAIDU_OCR_SECRET_KEY)
+        self.server_cfg.report_usage("baidu_ocr")
         words = result["words"]
         text = " ".join(words)
         logger.info(f"百度 OCR: {len(words)}行 ({len(text)}字)")
@@ -66,19 +69,23 @@ class ScanHandler(FileSystemEventHandler):
             logger.error(f"文件写入超时: {filepath}")
             return
 
+        # 2. 从服务端获取当前配置
+        scfg = self.server_cfg.fetch()
+        need_rename = scfg["enable_rename"]
+        need_rotate = scfg["enable_rotate"]
+        size_limit_bytes = scfg["file_size_limit_mb"] * 1024 * 1024
+
         new_path = filepath
         new_name = os.path.basename(filepath)
-        need_rename = config.ENABLE_RENAME
-        need_rotate = config.ENABLE_ROTATE
 
-        # 2. 旋转校正（OpenCV 纠斜 + 百度 OCR 翻转）
+        # 3. 旋转校正
         if need_rotate:
             try:
                 rotate_pdf(filepath)
             except Exception as e:
                 logger.warning(f"旋转校正失败，使用原文件上传: {e}")
 
-        # 3. AI 重命名
+        # 4. AI 重命名
         if need_rename:
             try:
                 image = extract_first_page(new_path)
@@ -92,6 +99,7 @@ class ScanHandler(FileSystemEventHandler):
             if ocr_text:
                 try:
                     topic = summarize_to_filename(ocr_text, config.DEEPSEEK_API_KEY, config.DEEPSEEK_BASE_URL)
+                    self.server_cfg.report_usage("deepseek")
                 except Exception:
                     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
                     topic = f"扫描件_{ts}"
@@ -115,27 +123,32 @@ class ScanHandler(FileSystemEventHandler):
                 counter += 1
 
             try:
-                os.rename(filepath if not need_rotate else filepath, new_path)
+                os.rename(filepath, new_path)
                 logger.info(f"已重命名: {os.path.basename(filepath)} → {new_name}")
             except OSError as e:
                 logger.warning(f"重命名失败，使用原文件名上传: {e}")
-                new_path = [p for p in (filepath, new_path) if os.path.exists(p)][0]
+                new_path = [p for p in (filepath, new_path) if os.path.exists(p)]
+                new_path = new_path[0] if new_path else filepath
                 new_name = os.path.basename(new_path)
 
-        # 4. 大小检查
+        # 5. 大小检查
         if not os.path.exists(new_path):
             logger.error(f"文件不存在: {new_path}")
             return
 
         final_size = os.path.getsize(new_path)
-        if config.FILE_SIZE_LIMIT_MB > 0 and final_size > config.FILE_SIZE_LIMIT_BYTES:
-            logger.info(f"文件超过大小限制 ({final_size / 1024 / 1024:.1f}MB > {config.FILE_SIZE_LIMIT_MB}MB)，跳过同步")
+        if size_limit_bytes > 0 and final_size > size_limit_bytes:
+            logger.info(f"文件超过大小限制 ({final_size / 1024 / 1024:.1f}MB > {scfg['file_size_limit_mb']}MB)，跳过同步")
             return
 
-        # 5. 上传
+        # 6. 上传（检查服务端是否允许上传）
+        if not scfg.get("enable_upload", True):
+            logger.info(f"上传功能已被管理员限制，跳过: {new_name}")
+            return
+
         success = self.uploader.upload(new_path, new_name)
 
-        # 6. 移动到已同步
+        # 7. 移动到已同步
         if success:
             os.makedirs(config.SYNCED_DIR, exist_ok=True)
             synced_path = os.path.join(config.SYNCED_DIR, new_name)
@@ -153,14 +166,10 @@ def start_watching():
     os.makedirs(config.SYNCED_DIR, exist_ok=True)
 
     uploader = Uploader(config.SERVER_URL, config.CLIENT_USERNAME, config.CLIENT_PASSWORD)
-    handler = ScanHandler(uploader)
+    server_cfg = ServerConfig(config.SERVER_URL, config.CLIENT_USERNAME, config.CLIENT_PASSWORD)
+    handler = ScanHandler(uploader, server_cfg)
     observer = Observer()
     observer.schedule(handler, config.WATCH_FOLDER, recursive=False)
     observer.start()
-    logger.info(f"开始监视: {config.WATCH_FOLDER}")
-    logger.info(
-        f"重命名: {'开启' if config.ENABLE_RENAME else '关闭'} | "
-        f"旋转校正: {'开启' if config.ENABLE_ROTATE else '关闭'} | "
-        f"大小限制: {config.FILE_SIZE_LIMIT_MB}MB"
-    )
+    logger.info(f"开始监视: {config.WATCH_FOLDER}  |  功能开关由服务端控制")
     return observer

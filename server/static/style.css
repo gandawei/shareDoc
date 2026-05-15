@@ -21,7 +21,7 @@ th { background: #fafafa; font-weight: 600; }
 .btn-download:hover { text-decoration: underline; }
 .pagination { margin-top: 20px; text-align: center; display: flex; justify-content: center; align-items: center; gap: 16px; }
 .pagination a { color: #1a73e8; text-decoration: none; }
-.admin-container { display: grid; grid-template-columns: 360px 1fr; gap: 24px; align-items: start; }
+.admin-page { max-width: 900px; }
 .admin-card { background: #fff; padding: 24px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
 .admin-card h2 { margin-bottom: 16px; }
 .admin-card table { margin-top: 0; }
@@ -30,5 +30,18 @@ th { background: #fafafa; font-weight: 600; }
 .create-user-form button { width: 100%; padding: 10px; background: #1a73e8; color: #fff; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; margin-top: 8px; }
 .create-user-form button:hover { background: #1557b0; }
 .badge-admin { background: #e8f0fe; color: #1a73e8; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+.badge-user { background: #f0f0f0; color: #666; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+.sep { color: #ccc; margin: 0 8px; }
 .stats { margin-top: 16px; color: #666; font-size: 14px; }
-@media (max-width: 768px) { .admin-container { grid-template-columns: 1fr; } }
+.user-config-card { }
+.user-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #eee; }
+.user-header strong { font-size: 16px; }
+.user-date { color: #999; font-size: 12px; margin-left: auto; }
+.config-grid { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.config-grid label { font-size: 13px; color: #555; }
+.config-grid select, .config-grid input { display: block; margin-top: 4px; padding: 6px 8px; border: 1px solid #ddd; border-radius: 4px; }
+.btn-save { padding: 7px 20px; background: #1a73e8; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+.btn-save:hover { background: #1557b0; }
+.api-stats { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #eee; font-size: 13px; color: #666; }
+.api-stats strong { color: #333; }
+@media (max-width: 768px) { .config-grid { flex-direction: column; } }

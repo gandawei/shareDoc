@@ -1,14 +1,17 @@
+import os
+from datetime import date
 from fastapi import FastAPI, Request, Form, Depends
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from sqlalchemy import desc
 from .database import init_db, get_db
-from .models import User, UploadedFile
+from .models import User, UploadedFile, ApiUsage
 from .auth import hash_password, verify_password, create_access_token, decode_token
 from .routes.auth import router as auth_router
 from .routes.files import router as files_router
+from .routes.client_routes import router as client_router
 
 app = FastAPI(title="扫描件同步系统")
 
@@ -17,6 +20,7 @@ templates = Jinja2Templates(directory="server/templates")
 
 app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
 app.include_router(files_router, prefix="/api/files", tags=["files"])
+app.include_router(client_router, prefix="/api/client", tags=["client"])
 
 
 @app.on_event("startup")
@@ -32,15 +36,6 @@ def _get_web_user(request: Request, db: Session) -> User | None:
     if payload is None:
         return None
     return db.query(User).filter(User.id == int(payload["sub"])).first()
-
-
-def _require_admin(request: Request, db: Session) -> User:
-    user = _get_web_user(request, db)
-    if not user:
-        raise None  # will be handled below
-    if not user.is_admin:
-        raise None
-    return user
 
 
 @app.get("/")
@@ -76,9 +71,12 @@ def files_page(request: Request, page: int = 1, db: Session = Depends(get_db)):
         return RedirectResponse("/")
 
     page_size = 20
-    total = db.query(UploadedFile).count()
+    query = db.query(UploadedFile)
+    if not user.is_admin:
+        query = query.filter(UploadedFile.uploader_id == user.id)
+    total = query.count()
     records = (
-        db.query(UploadedFile)
+        query
         .order_by(desc(UploadedFile.uploaded_at))
         .offset((page - 1) * page_size)
         .limit(page_size)
@@ -106,26 +104,75 @@ def files_page(request: Request, page: int = 1, db: Session = Depends(get_db)):
     })
 
 
+@app.get("/download/{file_id}")
+def web_download(file_id: int, request: Request, db: Session = Depends(get_db)):
+    user = _get_web_user(request, db)
+    if not user:
+        return RedirectResponse("/")
+
+    record = db.query(UploadedFile).filter(UploadedFile.id == file_id).first()
+    if record is None:
+        return templates.TemplateResponse("login.html", {"request": request, "user": None, "error": "文件不存在"})
+    if not user.is_admin and record.uploader_id != user.id:
+        return templates.TemplateResponse("login.html", {"request": request, "user": None, "error": "无权访问"})
+    if not os.path.exists(record.file_path):
+        return templates.TemplateResponse("login.html", {"request": request, "user": None, "error": "文件已被删除"})
+
+    return FileResponse(
+        path=record.file_path,
+        filename=record.filename,
+        media_type="application/pdf",
+    )
+
+
 @app.get("/admin")
 def admin_page(request: Request, db: Session = Depends(get_db)):
     user = _get_web_user(request, db)
     if not user or not user.is_admin:
         return RedirectResponse("/")
 
+    today = date.today()
     users = db.query(User).order_by(User.created_at).all()
-    user_data = [
-        {
+
+    user_data = []
+    for u in users:
+        baidu_usage = db.query(ApiUsage).filter(
+            ApiUsage.user_id == u.id, ApiUsage.date == today, ApiUsage.api_type == "baidu_ocr"
+        ).first()
+        deepseek_usage = db.query(ApiUsage).filter(
+            ApiUsage.user_id == u.id, ApiUsage.date == today, ApiUsage.api_type == "deepseek"
+        ).first()
+        upload_usage = db.query(ApiUsage).filter(
+            ApiUsage.user_id == u.id, ApiUsage.date == today, ApiUsage.api_type == "upload"
+        ).first()
+
+        def _total(api_type):
+            return db.query(ApiUsage).filter(
+                ApiUsage.user_id == u.id, ApiUsage.api_type == api_type
+            ).with_entities(db.func.sum(ApiUsage.count)).scalar() or 0
+
+        user_data.append({
             "id": u.id,
             "username": u.username,
             "is_admin": u.is_admin,
+            "enable_rename": u.enable_rename,
+            "enable_rotate": u.enable_rotate,
+            "file_size_limit_mb": u.file_size_limit_mb,
+            "baidu_ocr_daily_limit": u.baidu_ocr_daily_limit,
+            "deepseek_daily_limit": u.deepseek_daily_limit,
+            "upload_daily_limit": u.upload_daily_limit,
+            "baidu_ocr_today": baidu_usage.count if baidu_usage else 0,
+            "deepseek_today": deepseek_usage.count if deepseek_usage else 0,
+            "upload_today": upload_usage.count if upload_usage else 0,
+            "baidu_ocr_total": _total("baidu_ocr"),
+            "deepseek_total": _total("deepseek"),
+            "upload_total": _total("upload"),
             "created_at": str(u.created_at)[:19],
-        }
-        for u in users
-    ]
+        })
 
     return templates.TemplateResponse("admin.html", {
         "request": request,
-        "user": {"username": user.username, "is_admin": user.is_admin},
+        "user": {"username": user.username, "is_admin": True},
         "users": user_data,
         "file_count": db.query(UploadedFile).count(),
     })
@@ -144,24 +191,51 @@ def admin_create_user(
 
     existing = db.query(User).filter(User.username == username).first()
     if existing:
-        users = db.query(User).order_by(User.created_at).all()
-        return templates.TemplateResponse("admin.html", {
-            "request": request,
-            "user": {"username": user.username, "is_admin": True},
-            "users": _users_list(users),
-            "file_count": db.query(UploadedFile).count(),
-            "error": f"用户名 '{username}' 已存在",
-        })
+        return _render_admin_error(request, db, f"用户名 '{username}' 已存在")
 
     new_user = User(username=username, password_hash=hash_password(password))
     db.add(new_user)
     db.commit()
+    return RedirectResponse("/admin", status_code=303)
+
+
+@app.post("/admin/update-user")
+def admin_update_user(
+    request: Request,
+    user_id: int = Form(...),
+    enable_rename: str = Form("true"),
+    enable_rotate: str = Form("true"),
+    file_size_limit_mb: int = Form(10),
+    baidu_ocr_daily_limit: int = Form(100),
+    deepseek_daily_limit: int = Form(50),
+    upload_daily_limit: int = Form(0),
+    db: Session = Depends(get_db),
+):
+    admin = _get_web_user(request, db)
+    if not admin or not admin.is_admin:
+        return RedirectResponse("/")
+
+    target = db.query(User).filter(User.id == user_id).first()
+    if target:
+        target.enable_rename = enable_rename in ("1", "true", "yes", "on")
+        target.enable_rotate = enable_rotate in ("1", "true", "yes", "on")
+        target.file_size_limit_mb = file_size_limit_mb
+        target.baidu_ocr_daily_limit = baidu_ocr_daily_limit
+        target.deepseek_daily_limit = deepseek_daily_limit
+        target.upload_daily_limit = upload_daily_limit
+        db.commit()
 
     return RedirectResponse("/admin", status_code=303)
 
 
-def _users_list(users):
-    return [
-        {"id": u.id, "username": u.username, "is_admin": u.is_admin, "created_at": str(u.created_at)[:19]}
-        for u in users
-    ]
+def _render_admin_error(request: Request, db: Session, error: str):
+    today = date.today()
+    users = db.query(User).order_by(User.created_at).all()
+    user_data = [{"id": u.id, "username": u.username, "is_admin": u.is_admin, "created_at": str(u.created_at)[:19]} for u in users]
+    return templates.TemplateResponse("admin.html", {
+        "request": request,
+        "user": {"username": "admin", "is_admin": True},
+        "users": user_data,
+        "file_count": db.query(UploadedFile).count(),
+        "error": error,
+    })
