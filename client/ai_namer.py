@@ -1,27 +1,24 @@
-import base64
+"""DeepSeek 文本总结：将 OCR 识别结果总结为文件名"""
 import logging
 import re
-from io import BytesIO
-from PIL import Image
 import requests
 
 logger = logging.getLogger(__name__)
 
-PROMPT = """请根据这张扫描件首页图片，提取文档主题作为文件名。
+PROMPT = """请根据以下扫描件首页的 OCR 识别文字，提取文档主题作为文件名。
 要求：
 - 只返回文件名，不要包含扩展名
 - 使用中文，10个字以内
 - 不要包含标点符号和特殊字符（如 . , / \\ : * ? " < > |）
-- 如果无法识别内容，返回"未知文档"
-- 只返回文件名本身，不要有任何其他文字"""
+- 如果无法判断内容，返回"未知文档"
+- 只返回文件名本身，不要有任何其他文字
+
+OCR 识别内容：
+"""
 
 
-def get_topic_name(image: Image.Image, api_key: str, base_url: str) -> str:
-    """通过 DeepSeek Vision API 获取文件主题名。"""
-    buf = BytesIO()
-    image.save(buf, format="PNG")
-    img_base64 = base64.b64encode(buf.getvalue()).decode()
-
+def summarize_to_filename(ocr_text: str, api_key: str, base_url: str) -> str:
+    """将 OCR 文字通过 DeepSeek 总结为文件名。"""
     try:
         resp = requests.post(
             f"{base_url}/chat/completions",
@@ -33,10 +30,7 @@ def get_topic_name(image: Image.Image, api_key: str, base_url: str) -> str:
                 "model": "deepseek-chat",
                 "messages": [{
                     "role": "user",
-                    "content": [
-                        {"type": "text", "text": PROMPT},
-                        {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{img_base64}"}},
-                    ],
+                    "content": PROMPT + ocr_text,
                 }],
                 "max_tokens": 50,
                 "temperature": 0.1,

@@ -1,4 +1,16 @@
 # -*- mode: python ; coding: utf-8 -*-
+import os
+
+# 从 .env 读取控制台开关
+_console = True
+try:
+    from dotenv import load_dotenv
+    load_dotenv("client/.env")
+    _val = os.getenv("CONSOLE_ENABLED", "true").strip().lower()
+    _console = _val in ("1", "true", "yes", "on")
+except Exception:
+    pass
+
 a = Analysis(
     ["run.py"],
     pathex=[],
@@ -6,7 +18,6 @@ a = Analysis(
     datas=[],
     hiddenimports=[
         "pdf2image",
-        "pytesseract",
         "PIL",
         "watchdog",
         "requests",
@@ -32,7 +43,7 @@ exe = EXE(
     upx=True,
     upx_exclude=[],
     runtime_tmpdir=None,
-    console=True,
+    console=_console,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
