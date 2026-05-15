@@ -17,7 +17,7 @@ a = Analysis(
     binaries=[],
     datas=[],
     hiddenimports=[
-        "pdf2image",
+        "fitz",
         "PIL",
         "watchdog",
         "requests",
