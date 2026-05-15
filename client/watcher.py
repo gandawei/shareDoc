@@ -61,52 +61,47 @@ class ScanHandler(FileSystemEventHandler):
         # 2. 确定最终文件路径（可能需要重命名）
         new_path = filepath
         new_name = os.path.basename(filepath)
+        rename_ok = False
 
         if config.ENABLE_RENAME:
-            # 提取首页 + 可选旋转
             try:
                 image = extract_first_page(filepath)
                 if config.ENABLE_ROTATE:
-                    image = auto_rotate(image)
-            except Exception as e:
-                logger.error(f"PDF 首页提取失败: {e}")
-                return
+                    try:
+                        image = auto_rotate(image)
+                    except Exception as e:
+                        logger.warning(f"旋转校正失败，跳过旋转: {e}")
 
-            # AI 命名
-            try:
                 topic = get_topic_name(image, config.DEEPSEEK_API_KEY, config.DEEPSEEK_BASE_URL)
-            except Exception:
-                ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-                topic = f"扫描件_{ts}"
-                logger.warning(f"DeepSeek 命名失败，使用默认名: {topic}")
 
-            # 清理文件名
-            safe_topic = "".join(c for c in topic if c not in r'<>:"/\|?*').strip()
-            if not safe_topic:
-                safe_topic = "未知文档"
+                safe_topic = "".join(c for c in topic if c not in r'<>:"/\|?*').strip()
+                if not safe_topic:
+                    safe_topic = "未知文档"
 
-            # 重命名
-            dir_name = os.path.dirname(filepath)
-            new_name = f"{safe_topic}.pdf"
-            new_path = os.path.join(dir_name, new_name)
-
-            counter = 1
-            while os.path.exists(new_path):
-                new_name = f"{safe_topic}_{counter}.pdf"
+                dir_name = os.path.dirname(filepath)
+                new_name = f"{safe_topic}.pdf"
                 new_path = os.path.join(dir_name, new_name)
-                counter += 1
 
-            os.rename(filepath, new_path)
-            logger.info(f"已重命名: {os.path.basename(filepath)} → {new_name}")
+                counter = 1
+                while os.path.exists(new_path):
+                    new_name = f"{safe_topic}_{counter}.pdf"
+                    new_path = os.path.join(dir_name, new_name)
+                    counter += 1
+
+                os.rename(filepath, new_path)
+                logger.info(f"已重命名: {os.path.basename(filepath)} → {new_name}")
+                rename_ok = True
+            except Exception as e:
+                logger.warning(f"重命名失败，使用原文件名上传: {e}")
+                new_path = filepath
+                new_name = os.path.basename(filepath)
 
         elif config.ENABLE_ROTATE:
-            # 不重命名但需要旋转
             try:
                 rotate_pdf(filepath, filepath)
                 logger.info(f"已旋转校正: {new_name}")
             except Exception as e:
-                logger.error(f"PDF 旋转失败: {e}")
-                return
+                logger.warning(f"旋转校正失败，使用原文件上传: {e}")
 
         # 3. 大小检查
         final_size = os.path.getsize(new_path)
