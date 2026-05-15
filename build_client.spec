@@ -22,6 +22,8 @@ a = Analysis(
         "watchdog",
         "requests",
         "dotenv",
+        "cv2",
+        "numpy",
     ],
     hookspath=[],
     hooksconfig={},

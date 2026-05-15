@@ -6,8 +6,8 @@ from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 
 from . import config
-from .pdf_processor import extract_first_page
-from .baidu_ocr import recognize, get_correction_angle
+from .pdf_processor import extract_first_page, auto_rotate, rotate_pdf
+from .baidu_ocr import recognize
 from .ai_namer import summarize_to_filename
 from .uploader import Uploader
 
@@ -50,13 +50,13 @@ class ScanHandler(FileSystemEventHandler):
             time.sleep(1)
         return False
 
-    def _do_ocr(self, image):
-        """调用百度 OCR，返回 (angle, text)。失败抛异常。"""
+    def _ocr_text(self, image):
+        """百度 OCR 提取文字（用于命名）。"""
         result = recognize(image, config.BAIDU_OCR_API_KEY, config.BAIDU_OCR_SECRET_KEY)
-        angle = get_correction_angle(result["direction"])
-        text = " ".join(result["words"])
-        logger.info(f"百度 OCR: direction={result['direction']}, 文字={len(result['words'])}行")
-        return angle, text
+        words = result["words"]
+        text = " ".join(words)
+        logger.info(f"百度 OCR: {len(words)}行 ({len(text)}字)")
+        return text
 
     def _handle(self, filepath: str):
         logger.info(f"检测到新文件: {filepath}")
@@ -70,45 +70,41 @@ class ScanHandler(FileSystemEventHandler):
         new_name = os.path.basename(filepath)
         need_rename = config.ENABLE_RENAME
         need_rotate = config.ENABLE_ROTATE
-        angle = 0
-        ocr_text = ""
 
-        # 2. OCR + 旋转 + 命名
-        if need_rename or need_rotate:
+        # 2. 旋转校正（OpenCV 纠斜 + 百度 OCR 翻转）
+        if need_rotate:
             try:
-                image = extract_first_page(filepath)
-                angle, ocr_text = self._do_ocr(image)
-            except Exception as e:
-                logger.warning(f"百度 OCR 失败，跳过处理: {e}")
-                need_rotate = False
-                need_rename = False
-
-        # 旋转处理
-        if need_rotate and angle != 0:
-            try:
-                image = extract_first_page(filepath)
-                from .pdf_processor import rotate_pdf
                 rotate_pdf(filepath)
-                logger.info(f"已旋转校正: {new_name} ({angle}°)")
             except Exception as e:
-                logger.warning(f"旋转校正失败，使用原文件: {e}")
-        elif need_rotate:
-            logger.info(f"无需旋转: {new_name}")
+                logger.warning(f"旋转校正失败，使用原文件上传: {e}")
 
-        # 重命名
-        if need_rename and ocr_text:
+        # 3. AI 重命名
+        if need_rename:
             try:
-                topic = summarize_to_filename(ocr_text, config.DEEPSEEK_API_KEY, config.DEEPSEEK_BASE_URL)
-            except Exception:
+                image = extract_first_page(new_path)
+                if need_rotate:
+                    image = auto_rotate(image)
+                ocr_text = self._ocr_text(image)
+            except Exception as e:
+                logger.warning(f"OCR 失败，使用默认名: {e}")
+                ocr_text = ""
+
+            if ocr_text:
+                try:
+                    topic = summarize_to_filename(ocr_text, config.DEEPSEEK_API_KEY, config.DEEPSEEK_BASE_URL)
+                except Exception:
+                    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+                    topic = f"扫描件_{ts}"
+                    logger.warning(f"DeepSeek 命名失败，使用默认名: {topic}")
+            else:
                 ts = datetime.now().strftime("%Y%m%d_%H%M%S")
                 topic = f"扫描件_{ts}"
-                logger.warning(f"DeepSeek 命名失败，使用默认名: {topic}")
 
             safe_topic = "".join(c for c in topic if c not in r'<>:"/\|?*').strip()
             if not safe_topic:
                 safe_topic = "未知文档"
 
-            dir_name = os.path.dirname(filepath)
+            dir_name = os.path.dirname(new_path)
             new_name = f"{safe_topic}.pdf"
             new_path = os.path.join(dir_name, new_name)
 
@@ -119,23 +115,27 @@ class ScanHandler(FileSystemEventHandler):
                 counter += 1
 
             try:
-                os.rename(filepath, new_path)
+                os.rename(filepath if not need_rotate else filepath, new_path)
                 logger.info(f"已重命名: {os.path.basename(filepath)} → {new_name}")
             except OSError as e:
                 logger.warning(f"重命名失败，使用原文件名上传: {e}")
-                new_path = filepath
-                new_name = os.path.basename(filepath)
+                new_path = [p for p in (filepath, new_path) if os.path.exists(p)][0]
+                new_name = os.path.basename(new_path)
 
-        # 3. 大小检查
+        # 4. 大小检查
+        if not os.path.exists(new_path):
+            logger.error(f"文件不存在: {new_path}")
+            return
+
         final_size = os.path.getsize(new_path)
         if config.FILE_SIZE_LIMIT_MB > 0 and final_size > config.FILE_SIZE_LIMIT_BYTES:
             logger.info(f"文件超过大小限制 ({final_size / 1024 / 1024:.1f}MB > {config.FILE_SIZE_LIMIT_MB}MB)，跳过同步")
             return
 
-        # 4. 上传
+        # 5. 上传
         success = self.uploader.upload(new_path, new_name)
 
-        # 5. 移动到已同步
+        # 6. 移动到已同步
         if success:
             os.makedirs(config.SYNCED_DIR, exist_ok=True)
             synced_path = os.path.join(config.SYNCED_DIR, new_name)
