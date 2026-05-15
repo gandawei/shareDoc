@@ -5,7 +5,7 @@ from fastapi.responses import RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
-from sqlalchemy import desc
+from sqlalchemy import desc, func
 from .database import init_db, get_db
 from .models import User, UploadedFile, ApiUsage
 from .auth import hash_password, verify_password, create_access_token, decode_token
@@ -149,7 +149,7 @@ def admin_page(request: Request, db: Session = Depends(get_db)):
         def _total(api_type):
             return db.query(ApiUsage).filter(
                 ApiUsage.user_id == u.id, ApiUsage.api_type == api_type
-            ).with_entities(db.func.sum(ApiUsage.count)).scalar() or 0
+            ).with_entities(func.sum(ApiUsage.count)).scalar() or 0
 
         user_data.append({
             "id": u.id,
