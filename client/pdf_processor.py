@@ -40,6 +40,9 @@ def extract_first_page(pdf_path: str) -> Image.Image:
 def _opencv_deskew_angle(image: Image.Image) -> float:
     """用 OpenCV Canny + 霍夫变换检测文本行倾斜角度。
 
+    只处理小幅扫描歪斜（1~30°），忽略 90° 整数倍（表格线等干扰），
+    90°/180°/270° 翻转由百度 OCR 负责。
+
     Returns:
         需要旋转的角度（正数=顺时针校正），不需要旋转时返回 0
     """
@@ -58,11 +61,21 @@ def _opencv_deskew_angle(image: Image.Image) -> float:
         angle = np.degrees(np.arctan2(y2 - y1, x2 - x1))
         angles.append(angle)
 
-    main_angle = np.median([a for a in angles if abs(a) > 1])
+    # 排除接近 90° 整数倍的角度（这些是表格线等垂直/水平结构）
+    filtered = []
+    for a in angles:
+        a_mod = abs(a) % 90
+        if 5 < a_mod < 85:  # 只接受 5°~85° 之间的斜线
+            filtered.append(a)
 
-    if abs(main_angle) <= 1:
+    if not filtered:
         return 0
 
+    main_angle = np.median(filtered)
+    if abs(main_angle) <= 0.5:
+        return 0
+
+    logger.info(f"OpenCV 检测到 {len(filtered)} 条斜线, 角度={main_angle:.1f}°")
     return -main_angle
 
 

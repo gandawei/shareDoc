@@ -6,7 +6,7 @@ from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
 
 from . import config
-from .pdf_processor import extract_first_page, auto_rotate, rotate_pdf
+from .pdf_processor import extract_first_page, rotate_pdf
 from .baidu_ocr import recognize
 from .ai_namer import summarize_to_filename
 from .uploader import Uploader
@@ -85,12 +85,10 @@ class ScanHandler(FileSystemEventHandler):
             except Exception as e:
                 logger.warning(f"旋转校正失败，使用原文件上传: {e}")
 
-        # 4. AI 重命名
+        # 4. AI 重命名（PDF 已完成旋转，直接 OCR 首页文字）
         if need_rename:
             try:
                 image = extract_first_page(new_path)
-                if need_rotate:
-                    image = auto_rotate(image)
                 ocr_text = self._ocr_text(image)
             except Exception as e:
                 logger.warning(f"OCR 失败，使用默认名: {e}")
