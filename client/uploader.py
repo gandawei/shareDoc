@@ -12,21 +12,30 @@ class Uploader:
         self.password = password
         self._token: str | None = None
 
-    def _ensure_auth(self):
+    def _ensure_auth(self) -> bool:
+        """登录服务端，返回是否成功。"""
         if self._token:
-            return
-        resp = requests.post(
-            f"{self.server_url}/api/auth/login",
-            json={"username": self.username, "password": self.password},
-            timeout=10,
-        )
-        resp.raise_for_status()
-        self._token = resp.json()["access_token"]
-        logger.info("已登录服务端")
+            return True
+        try:
+            resp = requests.post(
+                f"{self.server_url}/api/auth/login",
+                json={"username": self.username, "password": self.password},
+                timeout=10,
+            )
+            if resp.status_code != 200:
+                logger.error(f"登录失败 ({resp.status_code}): {resp.text}")
+                return False
+            self._token = resp.json()["access_token"]
+            logger.info("已登录服务端")
+            return True
+        except Exception as e:
+            logger.error(f"登录异常: {e}")
+            return False
 
     def upload(self, filepath: str, filename: str, max_retries: int = 3) -> bool:
-        """上传文件到服务端，返回是否成功。支持指数退避重试。"""
-        self._ensure_auth()
+        """上传文件到服务端，返回是否成功。"""
+        if not self._ensure_auth():
+            return False
 
         for attempt in range(max_retries):
             try:
@@ -39,7 +48,8 @@ class Uploader:
                     )
                 if resp.status_code == 401:
                     self._token = None
-                    self._ensure_auth()
+                    if not self._ensure_auth():
+                        return False
                     continue
                 if resp.status_code == 200:
                     logger.info(f"上传成功: {filename}")
@@ -49,7 +59,6 @@ class Uploader:
                 logger.warning(f"上传异常 (尝试 {attempt + 1}/{max_retries}): {e}")
 
             if attempt < max_retries - 1:
-                wait = 2 ** attempt
-                time.sleep(wait)
+                time.sleep(2 ** attempt)
 
         return False

@@ -14,50 +14,77 @@ class ServerConfig:
         self._cache: dict = {}
         self._cache_expire = 0
 
-    def _auth(self):
+    def _auth(self) -> bool:
         if self._token:
-            return
-        resp = requests.post(
-            f"{self.server_url}/api/auth/login",
-            json={"username": self.username, "password": self.password},
-            timeout=10,
-        )
-        resp.raise_for_status()
-        self._token = resp.json()["access_token"]
+            return True
+        try:
+            resp = requests.post(
+                f"{self.server_url}/api/auth/login",
+                json={"username": self.username, "password": self.password},
+                timeout=10,
+            )
+            if resp.status_code != 200:
+                logger.error(f"ServerConfig 登录失败 ({resp.status_code}): {resp.text}")
+                return False
+            self._token = resp.json()["access_token"]
+            return True
+        except Exception as e:
+            logger.error(f"ServerConfig 登录异常: {e}")
+            return False
 
-    def _headers(self):
-        self._auth()
+    def _headers(self) -> dict | None:
+        if not self._auth():
+            return None
         return {"Authorization": f"Bearer {self._token}"}
 
     def fetch(self) -> dict:
-        """从服务端拉取当前账号的配置。"""
+        """从服务端拉取当前账号的配置。失败时返回安全默认值（全部关闭）。"""
         import time
         now = time.time()
-        if now - self._cache_expire < 60:  # 缓存 60 秒
+        if now - self._cache_expire < 60:
             return self._cache
 
+        safe_default = {
+            "enable_rename": False, "enable_rotate": False,
+            "enable_upload": False, "file_size_limit_mb": 0,
+        }
+
         try:
+            hdrs = self._headers()
+            if hdrs is None:
+                return self._cache if self._cache else safe_default
+
             resp = requests.get(
                 f"{self.server_url}/api/client/config",
-                headers=self._headers(),
+                headers=hdrs,
                 timeout=10,
             )
             if resp.status_code == 401:
                 self._token = None
-                self._auth()
+                hdrs = self._headers()
+                if hdrs is None:
+                    return self._cache if self._cache else safe_default
                 resp = requests.get(
                     f"{self.server_url}/api/client/config",
-                    headers=self._headers(),
+                    headers=hdrs,
                     timeout=10,
                 )
-            resp.raise_for_status()
+            if resp.status_code != 200:
+                logger.warning(f"获取服务端配置失败 ({resp.status_code})")
+                return self._cache if self._cache else safe_default
+
             self._cache = resp.json()
             self._cache_expire = now
-            logger.info(f"服务端配置: rename={self._cache['enable_rename']} rotate={self._cache['enable_rotate']} limit={self._cache['file_size_limit_mb']}MB")
+            logger.info(
+                f"服务端配置: rename={self._cache['enable_rename']} "
+                f"rotate={self._cache['enable_rotate']} "
+                f"upload={self._cache.get('enable_upload', True)} "
+                f"limit={self._cache['file_size_limit_mb']}MB"
+            )
         except Exception as e:
             logger.warning(f"获取服务端配置失败: {e}")
             if not self._cache:
-                return {"enable_rename": True, "enable_rotate": True, "file_size_limit_mb": 10}
+                return safe_default
 
         return self._cache
 
