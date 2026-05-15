@@ -1,8 +1,14 @@
 import os
+import sys
 from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).resolve().parent / ".env")
+if getattr(sys, "frozen", False):
+    _base = Path(sys._MEIPASS)
+else:
+    _base = Path(__file__).resolve().parent
+
+load_dotenv(_base / ".env")
 
 
 def _require(key: str) -> str:
