@@ -4,7 +4,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 if getattr(sys, "frozen", False):
-    _base = Path(sys._MEIPASS)
+    _base = Path(sys.executable).parent
 else:
     _base = Path(__file__).resolve().parent
 

@@ -3,7 +3,7 @@ a = Analysis(
     ["run.py"],
     pathex=[],
     binaries=[],
-    datas=[("client/.env", ".")],
+    datas=[],
     hiddenimports=[
         "pdf2image",
         "pytesseract",
