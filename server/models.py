@@ -23,6 +23,13 @@ class User(Base):
     deepseek_daily_limit = Column(Integer, default=50, nullable=False)
     upload_daily_limit = Column(Integer, default=0, nullable=False)
 
+    # 账号到期日期（null = 永不过期）
+    expire_date = Column(Date, nullable=True)
+
+    # 登录保护
+    failed_login_count = Column(Integer, default=0, nullable=False)
+    login_locked_until = Column(DateTime, nullable=True)
+
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     files = relationship("UploadedFile", back_populates="uploader")
@@ -38,6 +45,7 @@ class UploadedFile(Base):
     file_size = Column(BigInteger, nullable=False)
     file_path = Column(String(512), nullable=False)
     uploaded_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    download_count = Column(Integer, default=0, nullable=False)
     uploader_id = Column(Integer, ForeignKey("users.id"), nullable=False)
 
     uploader = relationship("User", back_populates="files")

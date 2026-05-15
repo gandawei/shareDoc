@@ -1,11 +1,12 @@
 import os
-from datetime import date
+from datetime import date, datetime, timedelta
 from fastapi import FastAPI, Request, Form, Depends
 from fastapi.responses import RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from sqlalchemy import desc, func
+from pydantic import BaseModel, Field
 from .database import init_db, get_db
 from .models import User, UploadedFile, ApiUsage
 from .auth import hash_password, verify_password, create_access_token, decode_token
@@ -49,8 +50,28 @@ def index(request: Request, db: Session = Depends(get_db)):
 @app.post("/login")
 def login_post(request: Request, username: str = Form(...), password: str = Form(...), db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == username).first()
+
+    if user and user.login_locked_until and user.login_locked_until > datetime.utcnow():
+        remaining = int((user.login_locked_until - datetime.utcnow()).total_seconds() // 60) + 1
+        return templates.TemplateResponse("login.html", {"request": request, "user": None, "error": f"账号已锁定，请 {remaining} 分钟后重试"})
+
     if not user or not verify_password(password, user.password_hash):
+        if user:
+            user.failed_login_count += 1
+            if user.failed_login_count >= 5:
+                user.login_locked_until = datetime.utcnow() + timedelta(minutes=15)
+            db.commit()
+        import time
+        time.sleep(1)
         return templates.TemplateResponse("login.html", {"request": request, "user": None, "error": "用户名或密码错误"})
+
+    if user.expire_date and user.expire_date < date.today():
+        return templates.TemplateResponse("login.html", {"request": request, "user": None, "error": "账号已到期，请联系管理员"})
+
+    user.failed_login_count = 0
+    user.login_locked_until = None
+    db.commit()
+
     token = create_access_token(user.id, user.username)
     resp = RedirectResponse("/files", status_code=303)
     resp.set_cookie("token", token, httponly=True, max_age=86400)
@@ -62,6 +83,44 @@ def logout():
     resp = RedirectResponse("/")
     resp.delete_cookie("token")
     return resp
+
+
+@app.get("/change-password")
+def change_password_page(request: Request, db: Session = Depends(get_db)):
+    user = _get_web_user(request, db)
+    if not user:
+        return RedirectResponse("/")
+    return templates.TemplateResponse("change_password.html", {
+        "request": request,
+        "user": {"username": user.username, "is_admin": user.is_admin},
+    })
+
+
+@app.post("/change-password")
+def change_password_post(
+    request: Request,
+    old_password: str = Form(...),
+    new_password: str = Form(min_length=4),
+    db: Session = Depends(get_db),
+):
+    user = _get_web_user(request, db)
+    if not user:
+        return RedirectResponse("/")
+
+    if not verify_password(old_password, user.password_hash):
+        return templates.TemplateResponse("change_password.html", {
+            "request": request,
+            "user": {"username": user.username, "is_admin": user.is_admin},
+            "error": "原密码错误",
+        })
+
+    user.password_hash = hash_password(new_password)
+    db.commit()
+    return templates.TemplateResponse("change_password.html", {
+        "request": request,
+        "user": {"username": user.username, "is_admin": user.is_admin},
+        "success": "密码修改成功",
+    })
 
 
 @app.get("/files")
@@ -88,6 +147,7 @@ def files_page(request: Request, page: int = 1, db: Session = Depends(get_db)):
             "id": f.id,
             "filename": f.filename,
             "file_size": f.file_size,
+            "download_count": f.download_count,
             "uploaded_at": str(f.uploaded_at),
             "uploader_name": f.uploader.username,
         }
@@ -117,6 +177,9 @@ def web_download(file_id: int, request: Request, db: Session = Depends(get_db)):
         return templates.TemplateResponse("login.html", {"request": request, "user": None, "error": "无权访问"})
     if not os.path.exists(record.file_path):
         return templates.TemplateResponse("login.html", {"request": request, "user": None, "error": "文件已被删除"})
+
+    record.download_count += 1
+    db.commit()
 
     return FileResponse(
         path=record.file_path,
@@ -167,6 +230,7 @@ def admin_page(request: Request, db: Session = Depends(get_db)):
             "baidu_ocr_total": _total("baidu_ocr"),
             "deepseek_total": _total("deepseek"),
             "upload_total": _total("upload"),
+            "expire_date": str(u.expire_date) if u.expire_date else "",
             "created_at": str(u.created_at)[:19],
         })
 
@@ -209,6 +273,7 @@ def admin_update_user(
     baidu_ocr_daily_limit: int = Form(100),
     deepseek_daily_limit: int = Form(50),
     upload_daily_limit: int = Form(0),
+    expire_date: str = Form(""),
     db: Session = Depends(get_db),
 ):
     admin = _get_web_user(request, db)
@@ -223,6 +288,10 @@ def admin_update_user(
         target.baidu_ocr_daily_limit = baidu_ocr_daily_limit
         target.deepseek_daily_limit = deepseek_daily_limit
         target.upload_daily_limit = upload_daily_limit
+        if expire_date.strip():
+            target.expire_date = datetime.strptime(expire_date.strip(), "%Y-%m-%d").date()
+        else:
+            target.expire_date = None
         db.commit()
 
     return RedirectResponse("/admin", status_code=303)

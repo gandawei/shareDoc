@@ -44,4 +44,7 @@ th { background: #fafafa; font-weight: 600; }
 .btn-save:hover { background: #1557b0; }
 .api-stats { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #eee; font-size: 13px; color: #666; }
 .api-stats strong { color: #333; }
+.btn-refresh { padding: 6px 16px; background: #f0f0f0; color: #333; border-radius: 4px; text-decoration: none; font-size: 14px; }
+.btn-refresh:hover { background: #e0e0e0; }
+.success { color: #188038; margin-top: 12px; }
 @media (max-width: 768px) { .config-grid { flex-direction: column; } }

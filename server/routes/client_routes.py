@@ -32,6 +32,14 @@ def _get_user(request: Request, db: Session = Depends(get_db)) -> Tuple[User, Se
 def get_config(user_and_db: Tuple[User, Session] = Depends(_get_user)):
     user, db = user_and_db
 
+    # 检查账号到期
+    if user.expire_date and user.expire_date < date.today():
+        return {
+            "enable_rename": False, "enable_rotate": False,
+            "enable_upload": False, "file_size_limit_mb": 0,
+            "expired": True,
+        }
+
     today = date.today()
 
     def _get_count(api_type: str) -> int:

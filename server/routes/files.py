@@ -126,6 +126,7 @@ def list_files(
                 "id": f.id,
                 "filename": f.filename,
                 "file_size": f.file_size,
+                "download_count": f.download_count,
                 "uploaded_at": f.uploaded_at.isoformat(),
                 "uploader": f.uploader.username,
             }
@@ -152,6 +153,9 @@ def download_file(
         raise HTTPException(status_code=403, detail="无权访问此文件")
     if not os.path.exists(record.file_path):
         raise HTTPException(status_code=404, detail="文件已被删除")
+
+    record.download_count += 1
+    db.commit()
 
     return FileResponse(
         path=record.file_path,
