@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 a = Analysis(
-    ["client/main.py"],
+    ["run.py"],
     pathex=[],
     binaries=[],
     datas=[("client/.env", ".")],
