@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="admin-container">
+    <div class="admin-card">
+        <h2>创建账号</h2>
+        <form method="post" action="/admin/create-user" class="create-user-form">
+            <label>用户名 <input type="text" name="username" required minlength="2"></label>
+            <label>密码 <input type="password" name="password" required minlength="4"></label>
+            <button type="submit">创建</button>
+        </form>
+        {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    </div>
+
+    <div class="admin-card">
+        <h2>用户列表</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>用户名</th>
+                    <th>角色</th>
+                    <th>创建时间</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td>{{ u.id }}</td>
+                    <td>{{ u.username }}</td>
+                    <td>{% if u.is_admin %}<span class="badge-admin">管理员</span>{% else %}普通用户{% endif %}</td>
+                    <td>{{ u.created_at }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="stats">共 {{ users|length }} 个用户，{{ file_count }} 个文件</p>
+    </div>
+</div>
+{% endblock %}

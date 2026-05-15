@@ -11,6 +11,10 @@
         <h1>扫描件同步系统</h1>
         <nav>
             {% if user %}
+                <a href="/files">文件列表</a>
+                {% if user.is_admin %}
+                <a href="/admin">用户管理</a>
+                {% endif %}
                 <span>{{ user.username }}</span>
                 <a href="/logout">退出</a>
             {% endif %}

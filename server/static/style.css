@@ -21,3 +21,14 @@ th { background: #fafafa; font-weight: 600; }
 .btn-download:hover { text-decoration: underline; }
 .pagination { margin-top: 20px; text-align: center; display: flex; justify-content: center; align-items: center; gap: 16px; }
 .pagination a { color: #1a73e8; text-decoration: none; }
+.admin-container { display: grid; grid-template-columns: 360px 1fr; gap: 24px; align-items: start; }
+.admin-card { background: #fff; padding: 24px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+.admin-card h2 { margin-bottom: 16px; }
+.admin-card table { margin-top: 0; }
+.create-user-form label { display: block; margin-bottom: 12px; }
+.create-user-form input { width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; margin-top: 4px; }
+.create-user-form button { width: 100%; padding: 10px; background: #1a73e8; color: #fff; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; margin-top: 8px; }
+.create-user-form button:hover { background: #1557b0; }
+.badge-admin { background: #e8f0fe; color: #1a73e8; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+.stats { margin-top: 16px; color: #666; font-size: 14px; }
+@media (max-width: 768px) { .admin-container { grid-template-columns: 1fr; } }
