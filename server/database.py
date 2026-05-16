@@ -20,6 +20,6 @@ def get_db():
 
 
 def init_db():
-    from .models import Base, User, UploadedFile  # noqa: F401 — register table metadata
+    from .models import Base, User, UploadedFile, SystemConfig  # noqa: F401 — register table metadata
     Base.metadata.create_all(bind=engine)
     os.makedirs(UPLOAD_DIR, exist_ok=True)

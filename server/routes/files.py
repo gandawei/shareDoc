@@ -30,6 +30,8 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> Tuple[U
     user = db.query(User).filter(User.id == user_id).first()
     if user is None:
         raise HTTPException(status_code=401, detail="用户不存在")
+    if user.expire_date and user.expire_date < date.today():
+        raise HTTPException(status_code=403, detail="账号已到期，请联系管理员")
     return user, db
 
 

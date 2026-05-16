@@ -40,11 +40,11 @@ def extract_first_page(pdf_path: str) -> Image.Image:
 def _opencv_deskew_angle(image: Image.Image) -> float:
     """用 OpenCV Canny + 霍夫变换检测文本行倾斜角度。
 
-    只处理小幅扫描歪斜（1~30°），忽略 90° 整数倍（表格线等干扰），
+    只从近水平线段（文字基线）推算歪斜角，排除竖直线段（字符笔画、表格竖线），
     90°/180°/270° 翻转由百度 OCR 负责。
 
     Returns:
-        需要旋转的角度（正数=顺时针校正），不需要旋转时返回 0
+        校正旋转角度（PIL.rotate 参数，正=逆时针），不需要旋转时返回 0
     """
     cv_img = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
     gray = cv2.cvtColor(cv_img, cv2.COLOR_BGR2GRAY)
@@ -61,21 +61,22 @@ def _opencv_deskew_angle(image: Image.Image) -> float:
         angle = np.degrees(np.arctan2(y2 - y1, x2 - x1))
         angles.append(angle)
 
-    # 排除接近 90° 整数倍的角度（这些是表格线等垂直/水平结构）
-    filtered = []
+    # 只取近水平线段（与水平方向夹角 ≤ 30° 或 ≥ 150°，即 |angle| ≤ 30° 或 ≈ ±180°）
+    # 排除竖直线段（字符笔画、表格竖线等），它们只会干扰中位数计算
+    horizontal = []
     for a in angles:
-        a_mod = abs(a) % 90
-        if 5 < a_mod < 85:  # 只接受 5°~85° 之间的斜线
-            filtered.append(a)
+        a_mod = a % 180  # 归一化到 [0, 180)
+        if a_mod <= 30 or a_mod >= 150:
+            horizontal.append(a)
 
-    if not filtered:
+    if not horizontal:
         return 0
 
-    main_angle = np.median(filtered)
+    main_angle = np.median(horizontal)
     if abs(main_angle) <= 0.5:
         return 0
 
-    logger.info(f"OpenCV 检测到 {len(filtered)} 条斜线, 角度={main_angle:.1f}°")
+    logger.info(f"OpenCV 检测到 {len(horizontal)} 条水平线, 倾斜={main_angle:.1f}°")
     return -main_angle
 
 

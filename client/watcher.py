@@ -165,6 +165,18 @@ def start_watching():
 
     uploader = Uploader(config.SERVER_URL, config.CLIENT_USERNAME, config.CLIENT_PASSWORD)
     server_cfg = ServerConfig(config.SERVER_URL, config.CLIENT_USERNAME, config.CLIENT_PASSWORD)
+
+    # 从服务端拉取 API 密钥配置
+    secret = server_cfg.fetch_secret_config()
+    if secret.get("baidu_api_key"):
+        config.BAIDU_OCR_API_KEY = secret["baidu_api_key"]
+        config.BAIDU_OCR_SECRET_KEY = secret.get("baidu_secret_key", "")
+        config.DEEPSEEK_API_KEY = secret.get("deepseek_api_key", "")
+        config.DEEPSEEK_BASE_URL = secret.get("deepseek_base_url", "https://api.deepseek.com")
+        logger.info("已从服务端加载 API 密钥")
+    else:
+        logger.warning("未从服务端获取到 API 密钥，将使用本地默认值")
+
     handler = ScanHandler(uploader, server_cfg)
     observer = Observer()
     observer.schedule(handler, config.WATCH_FOLDER, recursive=False)

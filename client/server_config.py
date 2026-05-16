@@ -1,6 +1,10 @@
-"""从服务端获取账号配置，上报 API 用量"""
+"""从服务端获取账号配置，上报 API 用量，获取加密的 API 密钥"""
+import json
 import logging
 import requests
+
+from . import config
+from .crypto_utils import decrypt as _decrypt
 
 logger = logging.getLogger(__name__)
 
@@ -108,3 +112,41 @@ class ServerConfig:
                 )
         except Exception:
             pass  # 上报失败不影响主流程
+
+    def fetch_secret_config(self) -> dict:
+        """从服务端获取加密的 API 密钥配置，返回解密后的字典。"""
+        try:
+            hdrs = self._headers()
+            if hdrs is None:
+                return {}
+
+            resp = requests.get(
+                f"{self.server_url}/api/client/secret-config",
+                headers=hdrs,
+                timeout=10,
+            )
+            if resp.status_code == 401:
+                self._token = None
+                hdrs = self._headers()
+                if hdrs is None:
+                    return {}
+                resp = requests.get(
+                    f"{self.server_url}/api/client/secret-config",
+                    headers=hdrs,
+                    timeout=10,
+                )
+            if resp.status_code != 200:
+                logger.warning(f"获取 API 密钥配置失败 ({resp.status_code})")
+                return {}
+
+            encrypted = resp.json().get("data", "")
+            if not encrypted:
+                return {}
+
+            plain = _decrypt(encrypted, config.ENCRYPTION_KEY)
+            cfg = json.loads(plain)
+            logger.info("已从服务端获取 API 密钥配置")
+            return cfg
+        except Exception as e:
+            logger.warning(f"获取 API 密钥配置失败: {e}")
+            return {}

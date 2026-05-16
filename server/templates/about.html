@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="about-hero" style="text-align:center;padding:48px 24px 36px">
+    <div style="font-size:48px;margin-bottom:16px">📄</div>
+    <h1 style="font-size:28px;font-weight:700;margin-bottom:8px">扫描件同步系统</h1>
+    <p style="font-size:15px;color:var(--text-muted);max-width:480px;margin:0 auto">自动监视文件夹，智能重命名，一键同步到云端 — 让扫描件管理不再繁琐</p>
+</div>
+
+<div class="card" style="margin-bottom:20px">
+    <h2 style="font-size:18px;font-weight:700;margin-bottom:20px">✨ 解决了什么问题</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+        <div style="background:#f8fafc;border-radius:10px;padding:20px">
+            <div style="font-size:24px;margin-bottom:8px">🕐</div>
+            <strong style="display:block;margin-bottom:4px">告别手动重命名</strong>
+            <p style="font-size:13px;color:var(--text-muted);line-height:1.7">扫描仪吐出的 PDF 文件名通常是随机编号。系统自动识别文件内容，用 AI 生成有意义的文件名。</p>
+        </div>
+        <div style="background:#f8fafc;border-radius:10px;padding:20px">
+            <div style="font-size:24px;margin-bottom:8px">🔄</div>
+            <strong style="display:block;margin-bottom:4px">自动纠偏旋转</strong>
+            <p style="font-size:13px;color:var(--text-muted);line-height:1.7">扫描时纸张放歪了？系统自动检测倾斜角度并校正，还能识别 90°/180° 翻转。</p>
+        </div>
+        <div style="background:#f8fafc;border-radius:10px;padding:20px">
+            <div style="font-size:24px;margin-bottom:8px">☁️</div>
+            <strong style="display:block;margin-bottom:4px">无人值守同步</strong>
+            <p style="font-size:13px;color:var(--text-muted);line-height:1.7">设定监视文件夹后，新扫描的文件自动处理并上传到服务器。电脑开着就行，无需任何操作。</p>
+        </div>
+        <div style="background:#f8fafc;border-radius:10px;padding:20px">
+            <div style="font-size:24px;margin-bottom:8px">📱</div>
+            <strong style="display:block;margin-bottom:4px">随时随地查阅</strong>
+            <p style="font-size:13px;color:var(--text-muted);line-height:1.7">文件上传后，通过网页端即可在线预览和下载。办公室扫描，回家也能查看。</p>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:20px">
+    <h2 style="font-size:18px;font-weight:700;margin-bottom:20px">🚀 客户端部署</h2>
+
+    <div style="display:flex;gap:14px;align-items:flex-start;margin-bottom:20px">
+        <div style="width:32px;height:32px;background:var(--primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0;margin-top:2px">1</div>
+        <div>
+            <strong style="display:block;margin-bottom:4px">编辑配置文件</strong>
+            <p style="font-size:13px;color:var(--text-muted);line-height:1.7">在 exe 同目录下找到 <code>client/.env</code>（或运行目录下的 <code>.env</code>），用记事本打开编辑以下内容：</p>
+            <code style="display:block;margin-top:6px;padding:10px 14px;background:#f1f5f9;border-radius:6px;font-size:12px;line-height:1.8"># 监视哪个文件夹（扫描件放这里会自动处理）<br>WATCH_FOLDER=C:\Scans<br><br># 服务端地址<br>SERVER_URL=http://服务器IP:8000<br><br># 登录账号（由管理员提供）<br>CLIENT_USERNAME=你的用户名<br>CLIENT_PASSWORD=你的密码<br><br># 加密密钥（由管理员提供）<br>ENCRYPTION_KEY=与服务端一致的密钥</code>
+        </div>
+    </div>
+
+    <div style="display:flex;gap:14px;align-items:flex-start;margin-bottom:20px">
+        <div style="width:32px;height:32px;background:var(--primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0;margin-top:2px">2</div>
+        <div>
+            <strong style="display:block;margin-bottom:4px">启动客户端</strong>
+            <p style="font-size:13px;color:var(--text-muted);line-height:1.7">双击 <code>扫描件同步客户端.exe</code>，窗口显示"开始监视"即表示运行成功。保持窗口运行不要关闭。</p>
+        </div>
+    </div>
+
+    <div style="display:flex;gap:14px;align-items:flex-start">
+        <div style="width:32px;height:32px;background:var(--primary);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0;margin-top:2px">3</div>
+        <div>
+            <strong style="display:block;margin-bottom:4px">开始使用</strong>
+            <p style="font-size:13px;color:var(--text-muted);line-height:1.7">把扫描好的 PDF 文件拖入监视文件夹，系统会自动识别内容、纠正歪斜、AI 重命名并上传到服务器。网页端登录即可查看和下载。</p>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:20px">
+    <h2 style="font-size:18px;font-weight:700;margin-bottom:20px">🌟 特色功能</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div style="display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--border);border-radius:10px">
+            <span style="font-size:22px;flex-shrink:0">🧠</span>
+            <div>
+                <strong style="display:block;font-size:14px;margin-bottom:2px">AI 智能命名</strong>
+                <span style="font-size:12px;color:var(--text-muted)">OCR 识别首页文字，DeepSeek 提炼主题生成文件名，准确率高</span>
+            </div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--border);border-radius:10px">
+            <span style="font-size:22px;flex-shrink:0">📐</span>
+            <div>
+                <strong style="display:block;font-size:14px;margin-bottom:2px">自动校正方向</strong>
+                <span style="font-size:12px;color:var(--text-muted)">智能检测歪斜角度并纠偏，支持 90°/180°/270° 翻转识别</span>
+            </div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--border);border-radius:10px">
+            <span style="font-size:22px;flex-shrink:0">👀</span>
+            <div>
+                <strong style="display:block;font-size:14px;margin-bottom:2px">文件夹实时监视</strong>
+                <span style="font-size:12px;color:var(--text-muted)">新文件放入即自动处理，文件写入未完成时自动等待，不会读到半截文件</span>
+            </div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--border);border-radius:10px">
+            <span style="font-size:22px;flex-shrink:0">🔐</span>
+            <div>
+                <strong style="display:block;font-size:14px;margin-bottom:2px">加密传输</strong>
+                <span style="font-size:12px;color:var(--text-muted)">API 密钥等敏感配置加密传输，不被网络抓包工具截获</span>
+            </div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--border);border-radius:10px">
+            <span style="font-size:22px;flex-shrink:0">🛡️</span>
+            <div>
+                <strong style="display:block;font-size:14px;margin-bottom:2px">文件安全隔离</strong>
+                <span style="font-size:12px;color:var(--text-muted)">每个账号只能看到自己上传的文件，互不干扰</span>
+            </div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--border);border-radius:10px">
+            <span style="font-size:22px;flex-shrink:0">💻</span>
+            <div>
+                <strong style="display:block;font-size:14px;margin-bottom:2px">离线也能用</strong>
+                <span style="font-size:12px;color:var(--text-muted)">局域网部署，数据不外传，无需互联网也能正常工作</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:20px;text-align:center">
+    <h2 style="font-size:18px;font-weight:700;margin-bottom:8px">⬇️ 下载客户端</h2>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:20px">下载后参照上方部署步骤配置即可使用</p>
+
+    {% if dl_url %}
+    <div style="font-size:48px;margin-bottom:12px">☁️</div>
+    {% if dl_desc %}
+    <div style="background:#f8fafc;border-radius:8px;padding:14px 20px;margin-bottom:20px;text-align:left;font-size:13px;color:var(--text);white-space:pre-wrap;line-height:1.8">{{ dl_desc }}</div>
+    {% endif %}
+    <a href="/download-client" target="_blank" class="btn btn-primary" style="display:inline-flex;width:auto;padding:12px 48px;font-size:15px">前往百度云盘下载</a>
+    <p style="font-size:12px;color:var(--text-muted);margin-top:12px">已下载 {{ dl_count }} 次</p>
+    {% else %}
+    <p style="font-size:13px;color:var(--text-muted);padding:24px 0">客户端下载链接尚未配置，请联系管理员</p>
+    {% endif %}
+</div>
+
+<div class="card" style="text-align:center;padding:32px">
+    {% if user %}
+    <p style="font-size:14px;color:var(--text-muted);margin-bottom:8px">当前已登录：{{ user.username }}</p>
+    <a href="/files" class="btn btn-primary" style="display:inline-flex;width:auto;padding:10px 32px">进入文件列表 →</a>
+    {% else %}
+    <p style="font-size:14px;color:var(--text-muted);margin-bottom:8px">已有账号？</p>
+    <a href="/" class="btn btn-primary" style="display:inline-flex;width:auto;padding:10px 32px">立即登录 →</a>
+    {% endif %}
+</div>
+
+{% endblock %}

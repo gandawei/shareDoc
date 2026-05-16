@@ -1,42 +1,44 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="file-list-container">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-        <h2>文件列表</h2>
-        <a href="/files" class="btn-refresh">刷新</a>
+<div class="card">
+    <div class="page-header">
+        <h2>📋 文件列表</h2>
+        <a href="/files" class="btn btn-ghost">⟳ 刷新</a>
     </div>
+    <div class="table-wrap">
     <table>
         <thead>
             <tr>
                 <th>文件名</th>
                 <th>大小</th>
-                <th>下载次数</th>
+                <th>下载</th>
                 <th>上传时间</th>
                 <th>上传者</th>
-                <th>操作</th>
+                <th></th>
             </tr>
         </thead>
         <tbody>
             {% for f in files %}
             <tr>
-                <td>{{ f.filename }}</td>
+                <td>📄 {{ f.filename }}</td>
                 <td>{{ "%.1f"|format(f.file_size / 1024 / 1024) }} MB</td>
-                <td>{{ f.download_count }}</td>
+                <td>{{ f.download_count }} 次</td>
                 <td>{{ f.uploaded_at[:19] }}</td>
                 <td>{{ f.uploader_name }}</td>
-                <td><a href="/download/{{ f.id }}" class="btn-download">下载</a></td>
+                <td><a href="/preview/{{ f.id }}" target="_blank" class="btn-link">预览</a> <a href="/download/{{ f.id }}" class="btn-link">下载</a></td>
             </tr>
             {% endfor %}
             {% if not files %}
-            <tr><td colspan="6" class="empty">暂无文件</td></tr>
+            <tr><td colspan="6" class="empty">暂无上传文件</td></tr>
             {% endif %}
         </tbody>
     </table>
+    </div>
 
     <div class="pagination">
-        {% if page > 1 %}<a href="/files?page={{ page - 1 }}">上一页</a>{% endif %}
-        <span>第 {{ page }} / {{ total_pages }} 页（共 {{ total }} 个文件）</span>
-        {% if page < total_pages %}<a href="/files?page={{ page + 1 }}">下一页</a>{% endif %}
+        {% if page > 1 %}<a href="/files?page={{ page - 1 }}">← 上一页</a>{% else %}<span></span>{% endif %}
+        <span class="current">第 {{ page }} / {{ total_pages }} 页，共 {{ total }} 个文件</span>
+        {% if page < total_pages %}<a href="/files?page={{ page + 1 }}">下一页 →</a>{% endif %}
     </div>
 </div>
 {% endblock %}

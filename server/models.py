@@ -65,3 +65,13 @@ class ApiUsage(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "date", "api_type", name="uq_user_date_api"),
     )
+
+
+class SystemConfig(Base):
+    __tablename__ = "system_config"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    key = Column(String(64), unique=True, nullable=False, index=True)
+    value = Column(String(1024), nullable=False, default="")
+
+

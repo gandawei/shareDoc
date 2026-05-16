@@ -2,6 +2,7 @@ venv/
 __pycache__/
 *.pyc
 *.log
+logs/
 data.db
 uploads/
 .env
@@ -9,6 +10,8 @@ dist/
 build/
 *.spec.cache
 .DS_Store
+.claude/
+test/
 
 build/
 dist/

@@ -23,13 +23,15 @@ def _bool(key: str, default: bool) -> bool:
     return val in ("1", "true", "yes", "on")
 
 
-# 百度 OCR
-BAIDU_OCR_API_KEY = os.getenv("BAIDU_OCR_API_KEY", "")
-BAIDU_OCR_SECRET_KEY = os.getenv("BAIDU_OCR_SECRET_KEY", "")
+# 加密密钥（与服务端一致）
+ENCRYPTION_KEY = os.getenv("ENCRYPTION_KEY", "shared-encryption-key-change-me")
 
-# DeepSeek
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
-DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
+# API 密钥从服务端获取（存储在 self._secret_cache 中）
+# 以下仅为默认值，实际运行时会从服务端拉取并覆盖
+BAIDU_OCR_API_KEY = ""
+BAIDU_OCR_SECRET_KEY = ""
+DEEPSEEK_API_KEY = ""
+DEEPSEEK_BASE_URL = "https://api.deepseek.com"
 
 # 文件监视
 WATCH_FOLDER = _require("WATCH_FOLDER")

@@ -1,12 +1,75 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="auth-container">
-    <h2>登录</h2>
-    <form method="post" action="/login">
-        <label>用户名 <input type="text" name="username" required></label>
-        <label>密码 <input type="password" name="password" required></label>
-        <button type="submit">登录</button>
-    </form>
-    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+<div class="login-page">
+
+    <div class="login-topbar">
+        <a href="/" class="login-brand">📄 扫描件同步</a>
+        <a href="/login" class="login-enter-btn">登 录</a>
+    </div>
+
+    <div class="login-intro">
+        <div class="login-hero">
+            <h1>扫描件同步系统</h1>
+            <p class="login-subtitle">自动监视文件夹 · AI 识别内容智能重命名 · 纠偏旋转后一键同步到云端<br>让扫描件管理不再繁琐</p>
+        </div>
+
+        <div class="login-features">
+            <div class="lf-item">
+                <span>🕐</span>
+                <strong>告别手动重命名</strong>
+                <p>AI 识别扫描件首页文字，自动提炼主题生成有意义的文件名</p>
+            </div>
+            <div class="lf-item">
+                <span>🔄</span>
+                <strong>自动纠偏旋转</strong>
+                <p>智能检测歪斜角度并校正，支持 90°/180°/270° 翻转识别</p>
+            </div>
+            <div class="lf-item">
+                <span>👀</span>
+                <strong>无人值守同步</strong>
+                <p>设定监视文件夹后，新的扫描件自动处理并上传，无需手动操作</p>
+            </div>
+            <div class="lf-item">
+                <span>📱</span>
+                <strong>随时随地查阅</strong>
+                <p>网页端登录即可浏览和下载所有已同步文件，办公室扫描家里查看</p>
+            </div>
+        </div>
+
+        <div class="login-deploy">
+            <h3>🚀 三步开始使用</h3>
+            <div class="deploy-steps">
+                <div class="ds-step">
+                    <span class="ds-num">1</span>
+                    <div>
+                        <strong>编辑配置文件</strong>
+                        <p>在 exe 同目录的 <code>.env</code> 里设置监视文件夹、服务器地址和登录账号</p>
+                    </div>
+                </div>
+                <div class="ds-step">
+                    <span class="ds-num">2</span>
+                    <div>
+                        <strong>启动客户端</strong>
+                        <p>双击 <code>扫描件同步客户端.exe</code>，窗口显示"开始监视"即运行成功</p>
+                    </div>
+                </div>
+                <div class="ds-step">
+                    <span class="ds-num">3</span>
+                    <div>
+                        <strong>开始同步</strong>
+                        <p>把扫描件 PDF 拖入监视文件夹，系统自动识别、纠偏、命名并上传到服务器</p>
+                    </div>
+                </div>
+            </div>
+            {% if dl_url %}
+            <div class="deploy-download">
+                {% if dl_desc %}<p class="dl-desc">{{ dl_desc }}</p>{% endif %}
+                <a href="/download-client" target="_blank" class="btn-dl">☁️ 前往百度云盘下载客户端</a>
+                <span class="dl-count">已下载 {{ dl_count }} 次</span>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
 </div>
 {% endblock %}

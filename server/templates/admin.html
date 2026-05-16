@@ -1,69 +1,197 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="admin-page">
 
-    <div class="admin-card" style="margin-bottom:24px">
-        <h2>创建账号</h2>
-        <form method="post" action="/admin/create-user" class="create-user-form">
-            <label>用户名 <input type="text" name="username" required minlength="2"></label>
-            <label>密码 <input type="password" name="password" required minlength="4"></label>
-            <button type="submit">创建</button>
-        </form>
-        {% if error %}<p class="error">{{ error }}</p>{% endif %}
-    </div>
-
-    <h2 style="margin:24px 0 12px">用户配置</h2>
-    {% for u in users %}
-    <div class="admin-card user-config-card" style="margin-bottom:16px">
-        <div class="user-header">
-            <strong>{{ u.username }}</strong>
-            <span class="{% if u.is_admin %}badge-admin{% else %}badge-user{% endif %}">{% if u.is_admin %}管理员{% else %}普通用户{% endif %}</span>
-            <span class="user-date">创建于 {{ u.created_at }}</span>
-        </div>
-
-        <form method="post" action="/admin/update-user" class="user-config-form">
-            <input type="hidden" name="user_id" value="{{ u.id }}">
-            <div class="config-grid">
-                <label>重命名
-                    <select name="enable_rename">
-                        <option value="true" {% if u.enable_rename %}selected{% endif %}>开启</option>
-                        <option value="false" {% if not u.enable_rename %}selected{% endif %}>关闭</option>
-                    </select>
-                </label>
-                <label>旋转校正
-                    <select name="enable_rotate">
-                        <option value="true" {% if u.enable_rotate %}selected{% endif %}>开启</option>
-                        <option value="false" {% if not u.enable_rotate %}selected{% endif %}>关闭</option>
-                    </select>
-                </label>
-                <label>文件大小限制(MB)
-                    <input type="number" name="file_size_limit_mb" value="{{ u.file_size_limit_mb }}" min="0" style="width:80px">
-                </label>
-                <label>百度OCR日限额
-                    <input type="number" name="baidu_ocr_daily_limit" value="{{ u.baidu_ocr_daily_limit }}" min="0" style="width:80px">
-                </label>
-                <label>DeepSeek日限额
-                    <input type="number" name="deepseek_daily_limit" value="{{ u.deepseek_daily_limit }}" min="0" style="width:80px">
-                </label>
-                <label>上传日限额
-                    <input type="number" name="upload_daily_limit" value="{{ u.upload_daily_limit }}" min="0" style="width:80px">
-                </label>
-                <label>到期日期
-                    <input type="date" name="expire_date" value="{{ u.expire_date }}" style="width:140px">
-                </label>
-                <button type="submit" class="btn-save">保存</button>
-            </div>
-        </form>
-
-        <div class="api-stats">
-            <span>百度 OCR：今日 <strong>{{ u.baidu_ocr_today }}</strong> / 总计 <strong>{{ u.baidu_ocr_total }}</strong></span>
-            <span class="sep">|</span>
-            <span>DeepSeek：今日 <strong>{{ u.deepseek_today }}</strong> / 总计 <strong>{{ u.deepseek_total }}</strong></span>
-            <span class="sep">|</span>
-            <span>上传：今日 <strong>{{ u.upload_today }}</strong> / 总计 <strong>{{ u.upload_total }}</strong></span>
+<div class="stats-bar">
+    <div class="stat-item">
+        <div class="stat-icon files">📄</div>
+        <div>
+            <div class="stat-value">{{ file_count }}</div>
+            <div class="stat-label">文件总数</div>
         </div>
     </div>
-    {% endfor %}
-
+    <div class="stat-item">
+        <div class="stat-icon" style="background:#e8f5e9;color:#2e7d32">💾</div>
+        <div>
+            <div class="stat-value">{{ file_total_size_mb }} MB</div>
+            <div class="stat-label">磁盘占用</div>
+        </div>
+    </div>
+    <div class="stat-item">
+        <div class="stat-icon users">👥</div>
+        <div>
+            <div class="stat-value">{{ total_users }}</div>
+            <div class="stat-label">用户数</div>
+        </div>
+    </div>
 </div>
+
+<div class="card" style="margin-bottom:24px">
+    <h2 style="font-size:16px;font-weight:700;margin-bottom:18px">🗑️ 自动清理</h2>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px">清理上传到服务器的 PDF 文件及数据库记录，释放磁盘空间。</p>
+    <div style="display:flex;gap:24px;flex-wrap:wrap">
+        <form method="post" action="/admin/cleanup" style="display:flex;align-items:flex-end;gap:10px">
+            <input type="hidden" name="mode" value="count">
+            <div class="form-group" style="margin-bottom:0">
+                <label>保留最新</label>
+                <input type="number" name="keep_count" value="100" min="1" style="width:70px" required>
+            </div>
+            <span style="font-size:13px;color:var(--text-muted);margin-bottom:10px">个，删除其余</span>
+            <button type="submit" name="action" value="dry" class="btn-ghost" style="margin-bottom:0">先看看</button>
+            <button type="submit" name="action" value="exec" class="btn-save" style="margin-bottom:0">清理</button>
+        </form>
+        <div style="width:1px;background:var(--border);align-self:stretch"></div>
+        <form method="post" action="/admin/cleanup" style="display:flex;align-items:flex-end;gap:10px">
+            <input type="hidden" name="mode" value="age">
+            <div class="form-group" style="margin-bottom:0">
+                <label>删除</label>
+                <input type="number" name="days" value="30" min="1" style="width:70px" required>
+            </div>
+            <span style="font-size:13px;color:var(--text-muted);margin-bottom:10px">天以前的文件</span>
+            <button type="submit" name="action" value="dry" class="btn-ghost" style="margin-bottom:0">先看看</button>
+            <button type="submit" name="action" value="exec" class="btn-save" style="margin-bottom:0">清理</button>
+        </form>
+    </div>
+    {% if cleanup_preview %}
+    <div class="msg msg-error" style="margin-top:14px;background:#fffbeb;color:#92400e;border:1px solid #fcd34d">预计将删除 <strong>{{ cleanup_preview.deleted }}</strong> 个文件，释放 <strong>{{ "%.1f"|format(cleanup_preview.freed_mb) }}</strong> MB（未实际删除）</div>
+    {% endif %}
+    {% if cleanup_result %}
+    <div class="msg msg-success" style="margin-top:14px">已清理 <strong>{{ cleanup_result.deleted }}</strong> 个文件，释放 <strong>{{ "%.1f"|format(cleanup_result.freed_mb) }}</strong> MB</div>
+    {% endif %}
+    {% if cleanup_error %}
+    <div class="msg msg-error" style="margin-top:14px">{{ cleanup_error }}</div>
+    {% endif %}
+</div>
+
+<div class="card" style="margin-bottom:24px">
+    <h2 style="font-size:16px;font-weight:700;margin-bottom:18px">创建账号</h2>
+    <form method="post" action="/admin/create-user" class="create-form">
+        <div class="form-group">
+            <label>用户名</label>
+            <input type="text" name="username" required minlength="2" placeholder="请输入用户名">
+        </div>
+        <div class="form-group">
+            <label>密码</label>
+            <input type="password" name="password" required minlength="4" placeholder="请输入密码">
+        </div>
+        <button type="submit" class="btn-create">创建</button>
+    </form>
+    {% if error %}<div class="msg msg-error" style="margin-top:16px">{{ error }}</div>{% endif %}
+</div>
+
+<div class="card" style="margin-bottom:24px">
+    <h2 style="font-size:16px;font-weight:700;margin-bottom:18px">📥 客户端下载配置</h2>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px">用户在「介绍」页面底部可以看到此下载链接和介绍文字。点击次数会被统计。</p>
+    <form method="post" action="/admin/save-download-config" style="display:flex;flex-direction:column;gap:14px">
+        <div class="form-group">
+            <label>百度云网盘链接</label>
+            <input type="url" name="download_url" value="{{ system_config.get('client_download_url', '') }}" placeholder="https://pan.baidu.com/s/...">
+        </div>
+        <div class="form-group">
+            <label>介绍文字</label>
+            <textarea name="download_desc" placeholder="版本号、更新内容说明等..." style="width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;color:var(--text);background:#f8fafc;resize:vertical;min-height:80px">{{ system_config.get('client_download_desc', '') }}</textarea>
+        </div>
+        <div>
+            <button type="submit" class="btn-save">保存</button>
+            <span style="margin-left:12px;font-size:13px;color:var(--text-muted)">
+                已点击 <strong style="color:var(--text)">{{ system_config.get('client_download_count', '0') }}</strong> 次
+            </span>
+        </div>
+    </form>
+</div>
+
+<div class="card" style="margin-bottom:24px">
+    <h2 style="font-size:16px;font-weight:700;margin-bottom:18px">⚙️ 全局 API 配置</h2>
+    <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px">客户端将从服务端自动拉取这些配置，管理员的修改即时生效（客户端最多60秒延迟）。</p>
+    <form method="post" action="/admin/save-config" style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end">
+        <div class="form-group">
+            <label>百度 OCR API Key</label>
+            <input type="text" name="baidu_api_key" value="{{ system_config.get('baidu_api_key', '') }}" placeholder="留空使用客户端本地配置">
+        </div>
+        <div class="form-group">
+            <label>百度 OCR Secret Key</label>
+            <input type="text" name="baidu_secret_key" value="{{ system_config.get('baidu_secret_key', '') }}" placeholder="留空使用客户端本地配置">
+        </div>
+        <div class="form-group">
+            <label>DeepSeek API Key</label>
+            <input type="text" name="deepseek_api_key" value="{{ system_config.get('deepseek_api_key', '') }}" placeholder="留空使用客户端本地配置">
+        </div>
+        <div class="form-group">
+            <label>DeepSeek Base URL</label>
+            <input type="text" name="deepseek_base_url" value="{{ system_config.get('deepseek_base_url', 'https://api.deepseek.com') }}">
+        </div>
+        <button type="submit" class="btn-save" style="margin-bottom:1px">保存配置</button>
+    </form>
+</div>
+
+<div class="section-title">用户配置</div>
+{% for u in users %}
+<div class="user-card">
+    <div class="user-card-header">
+        <div class="user-avatar {% if u.is_admin %}admin{% else %}normal{% endif %}">{{ u.username[0] | upper }}</div>
+        <strong>{{ u.username }}</strong>
+        <span class="badge {% if u.is_admin %}badge-admin{% else %}badge-user{% endif %}">
+            {% if u.is_admin %}管理员{% else %}用户{% endif %}
+        </span>
+        <span class="user-card-meta">创建于 {{ u.created_at }}</span>
+    </div>
+
+    <form method="post" action="/admin/update-user" class="config-row">
+        <input type="hidden" name="user_id" value="{{ u.id }}">
+        <div class="form-group">
+            <label>重命名</label>
+            <select name="enable_rename">
+                <option value="true" {% if u.enable_rename %}selected{% endif %}>开启</option>
+                <option value="false" {% if not u.enable_rename %}selected{% endif %}>关闭</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>旋转校正</label>
+            <select name="enable_rotate">
+                <option value="true" {% if u.enable_rotate %}selected{% endif %}>开启</option>
+                <option value="false" {% if not u.enable_rotate %}selected{% endif %}>关闭</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>大小限制(MB)</label>
+            <input type="number" name="file_size_limit_mb" value="{{ u.file_size_limit_mb }}" min="0">
+        </div>
+        <div class="form-group">
+            <label>百度OCR限额</label>
+            <input type="number" name="baidu_ocr_daily_limit" value="{{ u.baidu_ocr_daily_limit }}" min="0">
+        </div>
+        <div class="form-group">
+            <label>DeepSeek限额</label>
+            <input type="number" name="deepseek_daily_limit" value="{{ u.deepseek_daily_limit }}" min="0">
+        </div>
+        <div class="form-group">
+            <label>上传限额</label>
+            <input type="number" name="upload_daily_limit" value="{{ u.upload_daily_limit }}" min="0">
+        </div>
+        <div class="form-group">
+            <label>到期日期</label>
+            <input type="date" name="expire_date" value="{{ u.expire_date }}">
+        </div>
+        <div class="form-group" style="border-left:1px solid var(--border);padding-left:14px">
+            <label>修改密码</label>
+            <input type="password" name="new_password" placeholder="留空不修改" minlength="4" style="width:110px">
+        </div>
+        <button type="submit" class="btn-save">保存</button>
+    </form>
+
+    <div class="stats-row">
+        <span><span class="dot blue"></span> 百度 OCR：今日 <strong>{{ u.baidu_ocr_today }}</strong> · 总计 <strong>{{ u.baidu_ocr_total }}</strong></span>
+        <span><span class="dot green"></span> DeepSeek：今日 <strong>{{ u.deepseek_today }}</strong> · 总计 <strong>{{ u.deepseek_total }}</strong></span>
+        <span><span class="dot orange"></span> 上传：今日 <strong>{{ u.upload_today }}</strong> · 总计 <strong>{{ u.upload_total }}</strong></span>
+    </div>
+</div>
+{% endfor %}
+
+{% if total_user_pages > 1 %}
+<div class="pagination">
+    {% if user_page > 1 %}<a href="/admin?user_page={{ user_page - 1 }}">← 上一页</a>{% else %}<span></span>{% endif %}
+    <span class="current">第 {{ user_page }} / {{ total_user_pages }} 页，共 {{ total_users }} 个用户</span>
+    {% if user_page < total_user_pages %}<a href="/admin?user_page={{ user_page + 1 }}">下一页 →</a>{% endif %}
+</div>
+{% endif %}
+
 {% endblock %}

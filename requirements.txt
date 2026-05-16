@@ -1,17 +1,18 @@
-# Common
-python-dotenv>=1.0.0
+# 本文件用于本地开发环境
+# 生产部署请使用 server/requirements.txt
 
 # Server
+starlette==0.52.1
 fastapi>=0.100.0
 uvicorn[standard]>=0.20.0
-starlette<1.0.0
 sqlalchemy>=2.0.0
 python-jose[cryptography]>=3.3.0
 bcrypt>=4.0.0
 python-multipart>=0.0.6
-jinja2>=3.1.0
+jinja2==3.1.4
+python-dotenv>=1.0.0
 
-# Client
+# Client (PDF processing, OCR, watching)
 watchdog>=3.0.0
 PyMuPDF>=1.23.0
 opencv-python>=4.8.0
@@ -19,5 +20,5 @@ numpy>=1.24.0
 Pillow>=10.0.0
 requests>=2.31.0
 
-# Build
+# Build (exe packaging)
 pyinstaller>=6.0.0

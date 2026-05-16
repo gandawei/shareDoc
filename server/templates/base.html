@@ -4,23 +4,22 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>扫描件同步系统</title>
-    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/style.css?v=10">
 </head>
 <body>
-    <header>
-        <h1>扫描件同步系统</h1>
-        <nav>
-            {% if user %}
-                <a href="/files">文件列表</a>
-                {% if user.is_admin %}
-                <a href="/admin">用户管理</a>
-                {% endif %}
-                <span>{{ user.username }}</span>
-                <a href="/change-password">修改密码</a>
-                <a href="/logout">退出</a>
-            {% endif %}
-        </nav>
-    </header>
+    {% if user %}
+    <nav>
+        <a href="/files" class="brand">📄 扫描件同步</a>
+        <div class="links">
+            <a href="/files">文件列表</a>
+            {% if user.is_admin %}<a href="/admin">用户管理</a>{% endif %}
+            <span class="nav-divider"></span>
+            <span class="username">{{ user.username }}</span>
+            <a href="/change-password">修改密码</a>
+            <a href="/logout">退出</a>
+        </div>
+    </nav>
+    {% endif %}
     <main>
         {% block content %}{% endblock %}
     </main>
