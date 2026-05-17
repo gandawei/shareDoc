@@ -166,6 +166,13 @@ def start_watching():
     uploader = Uploader(config.SERVER_URL, config.CLIENT_USERNAME, config.CLIENT_PASSWORD)
     server_cfg = ServerConfig(config.SERVER_URL, config.CLIENT_USERNAME, config.CLIENT_PASSWORD)
 
+    # 早期鉴权检查，避免静默失败
+    if not uploader._ensure_auth():
+        raise RuntimeError(
+            f"登录失败，请检查用户名和密码是否正确: "
+            f"{config.CLIENT_USERNAME}@{config.SERVER_URL}"
+        )
+
     # 从服务端拉取 API 密钥配置
     secret = server_cfg.fetch_secret_config()
     if secret.get("baidu_api_key"):

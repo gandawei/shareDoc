@@ -33,13 +33,16 @@ BAIDU_OCR_SECRET_KEY = ""
 DEEPSEEK_API_KEY = ""
 DEEPSEEK_BASE_URL = "https://api.deepseek.com"
 
-# 文件监视
-WATCH_FOLDER = _require("WATCH_FOLDER")
+# 文件监视（为空时程序启动会弹出选择窗口）
+WATCH_FOLDER = os.getenv("WATCH_FOLDER", "").strip()
 SERVER_URL = _require("SERVER_URL")
-CLIENT_USERNAME = _require("CLIENT_USERNAME")
-CLIENT_PASSWORD = _require("CLIENT_PASSWORD")
+CLIENT_USERNAME = os.getenv("CLIENT_USERNAME", "").strip()
+CLIENT_PASSWORD = os.getenv("CLIENT_PASSWORD", "").strip()
 
 # 控制台窗口
 CONSOLE_ENABLED = _bool("CONSOLE_ENABLED", True)
+
+# 开机自启（程序自动管理，首次运行后写入 true）
+AUTO_START_ENABLED = _bool("AUTO_START_ENABLED", False)
 
 SYNCED_DIR = os.path.join(WATCH_FOLDER, "已同步")

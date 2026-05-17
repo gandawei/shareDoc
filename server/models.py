@@ -1,4 +1,4 @@
-from datetime import datetime, timezone, date
+from datetime import datetime, date
 from sqlalchemy import BigInteger, Boolean, Column, Integer, String, DateTime, Date, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import declarative_base, relationship
 
@@ -44,7 +44,7 @@ class UploadedFile(Base):
     original_name = Column(String(256), nullable=False)
     file_size = Column(BigInteger, nullable=False)
     file_path = Column(String(512), nullable=False)
-    uploaded_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    uploaded_at = Column(DateTime, default=datetime.now)
     download_count = Column(Integer, default=0, nullable=False)
     uploader_id = Column(Integer, ForeignKey("users.id"), nullable=False)
 
